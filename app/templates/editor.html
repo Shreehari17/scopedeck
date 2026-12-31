@@ -1,0 +1,352 @@
+{% extends "base.html" %}
+{% block title %}{{ proposal.title }} — ScopeDeck{% endblock %}
+
+{% block nav_actions %}
+<a href="/" class="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors">
+  &larr; Dashboard
+</a>
+<button
+  type="button"
+  onclick="copyToClipboard('{{ public_url }}', 'Share link copied')"
+  class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+>
+  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244"/></svg>
+  Copy Share Link
+</button>
+<a
+  href="/p/{{ proposal.id }}"
+  target="_blank"
+  class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+>
+  Client View
+  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 sm:px-6 py-8">
+  {% if saved %}
+  <div class="mb-5 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 flex items-center justify-between">
+    <span>Changes saved successfully.</span>
+    <span class="text-xs text-emerald-700 font-medium">Total: {{ proposal.total_amount | money(proposal.currency) }}</span>
+  </div>
+  {% elif published %}
+  <div class="mb-5 rounded-xl bg-indigo-50 border border-indigo-200 px-4 py-3 text-sm text-indigo-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <span>Proposal published! Share this link with your client:</span>
+    <button type="button" onclick="copyToClipboard('{{ public_url }}', 'Share link copied')" class="text-xs font-mono bg-white border border-indigo-200 px-2.5 py-1 rounded-lg hover:bg-indigo-100 transition-colors text-left sm:text-right">
+      {{ public_url }}
+    </button>
+  </div>
+  {% endif %}
+
+  <!-- Status & Primary Action Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+    <div class="flex items-center gap-3 min-w-0">
+      {% if proposal.status == 'draft' %}
+        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200 shrink-0">Draft</span>
+      {% elif proposal.status == 'published' %}
+        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-800 border border-indigo-200 shrink-0">Published</span>
+      {% else %}
+        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">Approved</span>
+      {% endif %}
+      <span class="text-xs font-mono text-slate-400 truncate">{{ proposal.id }}</span>
+    </div>
+
+    <div class="flex items-center gap-2">
+      {% if proposal.status == 'draft' %}
+      <form action="/proposals/{{ proposal.id }}/publish" method="post">
+        <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-500 transition-colors">
+          Publish Proposal
+        </button>
+      </form>
+      {% endif %}
+      <form action="/proposals/{{ proposal.id }}/delete" method="post" onsubmit="return confirm('Delete this proposal permanently?');">
+        <button type="submit" class="inline-flex items-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition-colors">
+          Delete
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Editor Form -->
+  <form id="proposal-form" action="/proposals/{{ proposal.id }}/edit" method="post" class="space-y-6">
+    <input type="hidden" name="milestones_json" id="milestones_json" value="" />
+
+    <!-- Proposal Details Card -->
+    <div class="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+        <div class="md:col-span-6">
+          <label for="title" class="block text-xs font-medium uppercase tracking-wider text-slate-500 mb-1.5">Proposal Title</label>
+          <input
+            type="text"
+            id="title"
+            name="title"
+            required
+            value="{{ proposal.title }}"
+            class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            placeholder="e.g. Website Redesign & CMS Migration"
+          />
+        </div>
+        <div class="md:col-span-4">
+          <label for="client_name" class="block text-xs font-medium uppercase tracking-wider text-slate-500 mb-1.5">Client Name</label>
+          <input
+            type="text"
+            id="client_name"
+            name="client_name"
+            required
+            value="{{ proposal.client_name }}"
+            class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            placeholder="e.g. Acme Corp"
+          />
+        </div>
+        <div class="md:col-span-2">
+          <label for="currency" class="block text-xs font-medium uppercase tracking-wider text-slate-500 mb-1.5">Currency</label>
+          <select
+            id="currency"
+            name="currency"
+            onchange="recalculateTotal()"
+            class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          >
+            {% for code in SUPPORTED_CURRENCIES %}
+            <option value="{{ code }}" {% if proposal.currency == code %}selected{% endif %}>{{ code }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label for="summary" class="block text-xs font-medium uppercase tracking-wider text-slate-500 mb-1.5">Executive Summary</label>
+        <textarea
+          id="summary"
+          name="summary"
+          rows="4"
+          class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 leading-relaxed focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          placeholder="Outline the goals, approach, and key outcomes for the client..."
+        >{{ proposal.summary }}</textarea>
+      </div>
+    </div>
+
+    <!-- Milestones Card -->
+    <div class="bg-white border border-slate-200 rounded-xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900">Milestones &amp; Pricing</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Add, edit, delete, or reorder phases. Totals update live.</p>
+        </div>
+        <button
+          type="button"
+          onclick="addMilestone()"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-100 transition-colors"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          Add milestone
+        </button>
+      </div>
+
+      <div id="milestones-list" class="space-y-3"></div>
+
+      <div id="empty-milestones" class="hidden text-center py-8 border border-dashed border-slate-200 rounded-lg text-sm text-slate-400">
+        No milestones yet. Click "Add milestone" to start building your scope.
+      </div>
+
+      <div class="mt-6 pt-5 border-t border-slate-200 flex items-center justify-between">
+        <span class="text-sm font-medium text-slate-500">Total Proposal Value</span>
+        <span id="live-total" class="text-2xl font-semibold text-slate-900 tabular-nums">
+          {{ proposal.total_amount | money(proposal.currency) }}
+        </span>
+      </div>
+    </div>
+
+    <!-- Sticky-ish Bottom Action Bar -->
+    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-5 py-4">
+      <div class="text-xs text-slate-500">
+        Last updated {{ proposal.updated_at | short_date }}. Remember to save before sharing.
+      </div>
+      <div class="flex items-center gap-2.5 justify-end">
+        <button
+          type="button"
+          onclick="copyToClipboard('{{ public_url }}', 'Share link copied')"
+          class="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+        >
+          Copy Share Link
+        </button>
+        <button
+          type="submit"
+          class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-5 py-2 text-sm font-medium text-white shadow-sm hover:bg-slate-800 transition-colors"
+        >
+          Save Changes
+        </button>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const CURRENCY_SYMBOLS = {{ CURRENCY_SYMBOLS | tojson }};
+  let milestones = {{ proposal.milestones | tojson }};
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatMoney(amount, currency) {
+    const num = Number.isFinite(Number(amount)) ? Number(amount) : 0;
+    const code = (currency || 'USD').toUpperCase();
+    const sym = CURRENCY_SYMBOLS[code] || (code + ' ');
+    const opts = Number.isInteger(num)
+      ? { maximumFractionDigits: 0 }
+      : { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+    return sym + num.toLocaleString('en-US', opts);
+  }
+
+  function recalculateTotal() {
+    const currency = document.getElementById('currency').value;
+    const total = milestones.reduce((acc, m) => acc + (parseFloat(m.amount) || 0), 0);
+    document.getElementById('live-total').textContent = formatMoney(total, currency);
+  }
+
+  function updateField(index, field, value) {
+    if (!milestones[index]) return;
+    if (field === 'amount') {
+      milestones[index][field] = parseFloat(value) || 0;
+      recalculateTotal();
+    } else {
+      milestones[index][field] = value;
+    }
+  }
+
+  function addMilestone() {
+    milestones.push({ title: '', deliverables: '', amount: 0, timeline: '' });
+    renderMilestones();
+    const list = document.getElementById('milestones-list');
+    const lastInput = list.querySelector('.milestone-row:last-child input[data-field="title"]');
+    if (lastInput) lastInput.focus();
+  }
+
+  function removeMilestone(index) {
+    milestones.splice(index, 1);
+    renderMilestones();
+  }
+
+  function moveMilestone(index, delta) {
+    const target = index + delta;
+    if (target < 0 || target >= milestones.length) return;
+    const temp = milestones[index];
+    milestones[index] = milestones[target];
+    milestones[target] = temp;
+    renderMilestones();
+  }
+
+  function renderMilestones() {
+    const list = document.getElementById('milestones-list');
+    const empty = document.getElementById('empty-milestones');
+
+    if (milestones.length === 0) {
+      list.innerHTML = '';
+      empty.classList.remove('hidden');
+      recalculateTotal();
+      return;
+    }
+    empty.classList.add('hidden');
+
+    list.innerHTML = milestones.map((m, idx) => `
+      <div class="milestone-row border border-slate-200 rounded-xl p-4 bg-slate-50/50 space-y-3">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-white border border-slate-200 text-xs font-semibold text-slate-600">${idx + 1}</span>
+            <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Milestone</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              onclick="moveMilestone(${idx}, -1)"
+              ${idx === 0 ? 'disabled' : ''}
+              title="Move up"
+              class="p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-white disabled:opacity-30 disabled:pointer-events-none transition-colors"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5"/></svg>
+            </button>
+            <button
+              type="button"
+              onclick="moveMilestone(${idx}, 1)"
+              ${idx === milestones.length - 1 ? 'disabled' : ''}
+              title="Move down"
+              class="p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-white disabled:opacity-30 disabled:pointer-events-none transition-colors"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+            </button>
+            <button
+              type="button"
+              onclick="removeMilestone(${idx})"
+              title="Delete milestone"
+              class="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors ml-1"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <div class="md:col-span-6">
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">Title</label>
+            <input
+              type="text"
+              data-field="title"
+              value="${escapeHtml(m.title)}"
+              oninput="updateField(${idx}, 'title', this.value)"
+              placeholder="e.g. Discovery & Architecture"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            />
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">Timeline</label>
+            <input
+              type="text"
+              value="${escapeHtml(m.timeline)}"
+              oninput="updateField(${idx}, 'timeline', this.value)"
+              placeholder="e.g. Week 1–2"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            />
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">Amount</label>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value="${escapeHtml(m.amount)}"
+              oninput="updateField(${idx}, 'amount', this.value)"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 tabular-nums focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-medium text-slate-500 mb-1">Deliverables</label>
+          <textarea
+            rows="2"
+            oninput="updateField(${idx}, 'deliverables', this.value)"
+            placeholder="List the concrete deliverables included in this milestone..."
+            class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          >${escapeHtml(m.deliverables)}</textarea>
+        </div>
+      </div>
+    `).join('');
+
+    recalculateTotal();
+  }
+
+  document.getElementById('proposal-form').addEventListener('submit', function () {
+    document.getElementById('milestones_json').value = JSON.stringify(milestones);
+  });
+
+  renderMilestones();
+</script>
+{% endblock %}
